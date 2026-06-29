@@ -70,6 +70,8 @@
     .results-table tr.hol td:first-child { background: #fff0f0; font-weight: bold; }
     .admin-send { text-align: center; padding: 10px; }
     .loading { text-align: center; padding: 40px; color: #aaa; }
+    .btn-delete { background: #e74c3c; color: white; border: none; border-radius: 5px; padding: 3px 8px; font-size: 0.75em; cursor: pointer; margin-top: 4px; font-family: inherit; }
+    .btn-delete:hover { background: #c0392b; }
 
     @media (max-width: 540px) {
       .date-row { grid-template-columns: 90px 60px 1fr; gap: 6px; padding: 8px 10px; }
@@ -311,7 +313,9 @@ async function loadAdminResults() {
   const members = data.map(d => d.member_name);
 
   let html = '<thead><tr><th>日付</th><th>備考</th>';
-  members.forEach(m => { html += `<th>${m}</th>`; });
+  members.forEach(m => {
+    html += `<th>${m}<br><button class="btn-delete" onclick="deleteMember('${m.replace(/'/g, "\\'")}')">削除</button></th>`;
+  });
   html += '</tr></thead><tbody>';
 
   const cls = { '参加可能':'c-ok', '未定':'c-tbd', 'NG':'c-ng' };
@@ -359,6 +363,16 @@ function buildGmailLink(data, members) {
 
   document.getElementById('gmailBtn').href =
     `mailto:shin.4mu3@gmail.com?subject=${subject}&body=${encodeURIComponent(body)}`;
+}
+
+async function deleteMember(name) {
+  if (!confirm(`「${name}」の回答を削除しますか？`)) return;
+  const { error } = await sb.from('seminar_availability').delete().eq('member_name', name);
+  if (error) {
+    alert('削除失敗: ' + error.message);
+  } else {
+    loadAdminResults();
+  }
 }
 
 document.getElementById('nameInput')?.addEventListener('keydown', e => {
