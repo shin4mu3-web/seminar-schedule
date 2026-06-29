@@ -72,6 +72,13 @@
     .loading { text-align: center; padding: 40px; color: #aaa; }
     .btn-delete { background: #e74c3c; color: white; border: none; border-radius: 5px; padding: 3px 8px; font-size: 0.75em; cursor: pointer; margin-top: 4px; font-family: inherit; }
     .btn-delete:hover { background: #c0392b; }
+    .candidates { display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+    .candidate-card { flex: 1; min-width: 200px; border-radius: 12px; padding: 18px 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .candidate-card.rank1 { background: linear-gradient(135deg, #f6d365, #fda085); color: #7a3800; }
+    .candidate-card.rank2 { background: linear-gradient(135deg, #e0e0e0, #c8c8c8); color: #444; }
+    .candidate-card .rank-label { font-size: 0.78em; font-weight: bold; opacity: 0.75; margin-bottom: 4px; }
+    .candidate-card .rank-date { font-size: 1.3em; font-weight: bold; margin-bottom: 6px; }
+    .candidate-card .rank-stats { font-size: 0.82em; }
 
     @media (max-width: 540px) {
       .date-row { grid-template-columns: 90px 60px 1fr; gap: 6px; padding: 8px 10px; }
@@ -122,6 +129,18 @@
       <div>
         <h2>🔐 管理者画面 — 回答一覧</h2>
         <div class="admin-note">この画面のURLは管理者のみ共有してください</div>
+      </div>
+    </div>
+    <div class="candidates" id="candidatesArea" style="display:none">
+      <div class="candidate-card rank1" id="rank1Card">
+        <div class="rank-label">🥇 第一候補日</div>
+        <div class="rank-date" id="rank1Date">—</div>
+        <div class="rank-stats" id="rank1Stats"></div>
+      </div>
+      <div class="candidate-card rank2" id="rank2Card">
+        <div class="rank-label">🥈 第二候補日</div>
+        <div class="rank-date" id="rank2Date">—</div>
+        <div class="rank-stats" id="rank2Stats"></div>
       </div>
     </div>
     <div class="results-wrap">
@@ -331,6 +350,9 @@ async function loadAdminResults() {
   html += '</tbody>';
   table.innerHTML = html;
 
+  // 候補日表示
+  buildCandidates(data);
+
   // Gmail mailto リンク生成
   buildGmailLink(data, members);
 }
@@ -363,6 +385,30 @@ function buildGmailLink(data, members) {
 
   document.getElementById('gmailBtn').href =
     `mailto:shin.4mu3@gmail.com?subject=${subject}&body=${encodeURIComponent(body)}`;
+}
+
+function buildCandidates(data) {
+  const total = data.length;
+  const ranked = DATES.map(d => {
+    const ok  = data.filter(r => (r.availability || {})[d.key] === '参加可能').length;
+    const tbd = data.filter(r => (r.availability || {})[d.key] === '未定').length;
+    const ng  = data.filter(r => (r.availability || {})[d.key] === 'NG').length;
+    return { ...d, ok, tbd, ng };
+  }).sort((a, b) => b.ok - a.ok || a.ng - b.ng);
+
+  document.getElementById('candidatesArea').style.display = 'flex';
+
+  const setCard = (idDate, idStats, d) => {
+    const note = d.note ? ` (${d.note})` : '';
+    document.getElementById(idDate).textContent = d.label + note;
+    document.getElementById(idStats).innerHTML =
+      '参加可能 <strong>' + d.ok + '</strong> 名 ／ ' +
+      '未定 ' + d.tbd + ' 名 ／ NG ' + d.ng + ' 名<br>' +
+      '（回答者 ' + total + ' 名中）';
+  };
+
+  if (ranked[0]) setCard('rank1Date', 'rank1Stats', ranked[0]);
+  if (ranked[1]) setCard('rank2Date', 'rank2Stats', ranked[1]);
 }
 
 async function deleteMember(name) {
