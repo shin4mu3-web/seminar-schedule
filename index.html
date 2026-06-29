@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>社内セミナー 日程調整</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Hiragino Sans', 'Meiryo', sans-serif; background: #f5f7fa; min-height: 100vh; }
+    .container { max-width: 820px; margin: 0 auto; padding: 20px; }
+
+    header { background: #1F4E79; color: white; padding: 20px; text-align: center; border-radius: 12px; margin-bottom: 24px; }
+    header h1 { font-size: 1.4em; margin-bottom: 4px; }
+    header p { font-size: 0.85em; opacity: 0.75; }
+
+    .name-screen { background: white; border-radius: 12px; padding: 40px 32px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .name-screen h2 { color: #1F4E79; margin-bottom: 10px; }
+    .name-screen .sub { color: #888; font-size: 0.9em; margin-bottom: 24px; }
+    .name-screen input { font-size: 1.1em; padding: 10px 16px; border: 2px solid #ddd; border-radius: 8px; width: 280px; outline: none; font-family: inherit; }
+    .name-screen input:focus { border-color: #1F4E79; }
+
+    .btn-primary { background: #1F4E79; color: white; border: none; padding: 12px 32px; border-radius: 8px; font-size: 1em; cursor: pointer; margin-top: 16px; transition: background 0.2s; font-family: inherit; }
+    .btn-primary:hover:not(:disabled) { background: #2d6aa8; }
+    .btn-primary:disabled { opacity: 0.6; cursor: default; }
+    .btn-gmail { background: #EA4335; color: white; border: none; padding: 12px 28px; border-radius: 8px; font-size: 1em; cursor: pointer; font-family: inherit; transition: background 0.2s; text-decoration: none; display: inline-block; }
+    .btn-gmail:hover { background: #c0392b; }
+
+    .user-badge { background: white; border-radius: 10px; padding: 12px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .user-badge .name { font-weight: bold; color: #1F4E79; }
+    .btn-link { background: none; border: none; color: #999; cursor: pointer; font-size: 0.82em; text-decoration: underline; font-family: inherit; }
+
+    /* Legend */
+    .legend { background: white; border-radius: 10px; padding: 10px 16px; margin-bottom: 14px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; box-shadow: 0 1px 4px rgba(0,0,0,0.06); font-size: 0.84em; color: #555; }
+    .chip { display: inline-block; border-radius: 5px; padding: 2px 9px; font-size: 0.85em; font-weight: bold; }
+    .c-ok  { background: #d5f5e3; color: #1a7a3a; }
+    .c-tbd { background: #fef9e7; color: #d4ac0d; border: 1px solid #f9e79f; }
+    .c-ng  { background: #fadbd8; color: #c0392b; }
+    .c-none { color: #ccc; }
+
+    /* Date table */
+    .date-table { background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); overflow: hidden; }
+    .date-row { display: grid; grid-template-columns: 110px 80px 1fr; align-items: center; padding: 10px 16px; border-bottom: 1px solid #f0f0f0; gap: 10px; }
+    .date-row:last-child { border-bottom: none; }
+    .date-row.sat { background: #f0f7ff; }
+    .date-row.sun { background: #fff5f5; }
+    .date-row.hol { background: #fff0f0; }
+    .date-label { font-weight: bold; font-size: 0.93em; white-space: nowrap; }
+    .hol-tag { font-size: 0.75em; color: #c0392b; font-weight: bold; }
+    .status-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .status-btn { border: 2px solid #ddd; background: white; border-radius: 7px; padding: 6px 14px; cursor: pointer; font-size: 0.88em; transition: all 0.12s; font-family: inherit; white-space: nowrap; }
+    .status-btn:hover { border-color: #bbb; }
+    .status-btn.a-ok  { background: #1a7a3a; border-color: #1a7a3a; color: white; font-weight: bold; }
+    .status-btn.a-tbd { background: #d4ac0d; border-color: #d4ac0d; color: white; font-weight: bold; }
+    .status-btn.a-ng  { background: #c0392b; border-color: #c0392b; color: white; font-weight: bold; }
+
+    .submit-area { text-align: center; margin-top: 24px; }
+    .submit-msg { margin-top: 10px; font-weight: bold; min-height: 22px; font-size: 0.95em; }
+
+    /* Admin */
+    .admin-header { background: #2c3e50; color: white; border-radius: 10px; padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: gap; }
+    .admin-header h2 { font-size: 1.1em; }
+    .admin-note { font-size: 0.8em; opacity: 0.7; margin-top: 4px; }
+    .results-wrap { background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); overflow-x: auto; margin-bottom: 24px; }
+    .results-table { border-collapse: collapse; width: 100%; font-size: 0.83em; }
+    .results-table th { background: #1F4E79; color: white; padding: 10px; text-align: center; white-space: nowrap; }
+    .results-table td { padding: 7px 10px; text-align: center; border-bottom: 1px solid #eee; white-space: nowrap; }
+    .results-table tr.sat td:first-child { background: #f0f7ff; font-weight: bold; }
+    .results-table tr.sun td:first-child { background: #fff5f5; font-weight: bold; }
+    .results-table tr.hol td:first-child { background: #fff0f0; font-weight: bold; }
+    .admin-send { text-align: center; padding: 10px; }
+    .loading { text-align: center; padding: 40px; color: #aaa; }
+
+    @media (max-width: 540px) {
+      .date-row { grid-template-columns: 90px 60px 1fr; gap: 6px; padding: 8px 10px; }
+      .status-btn { padding: 5px 10px; font-size: 0.83em; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>社内セミナー 日程調整</h1>
+    <p>2026年7〜8月 土日・祝日</p>
+  </header>
+
+  <!-- 一般ユーザー画面 -->
+  <div id="userArea">
+    <!-- 名前入力 -->
+    <div id="nameScreen" class="name-screen">
+      <h2>お名前を入力してください</h2>
+      <p class="sub">入力後、各日程の参加可否をご回答ください</p>
+      <div><input type="text" id="nameInput" placeholder="例：山田 太郎" maxlength="20"></div>
+      <button class="btn-primary" onclick="startForm()">開始する →</button>
+    </div>
+
+    <!-- 回答フォーム -->
+    <div id="formScreen" style="display:none">
+      <div class="user-badge">
+        <span class="name">📝 <span id="userNameLabel"></span> さんの回答</span>
+        <button class="btn-link" onclick="changeName()">名前を変更</button>
+      </div>
+      <div class="legend">
+        <span>選択：</span>
+        <span><span class="chip c-ok">参加可能</span></span>
+        <span><span class="chip c-tbd">未定</span></span>
+        <span><span class="chip c-ng">NG</span></span>
+      </div>
+      <div class="date-table" id="dateTable"></div>
+      <div class="submit-area">
+        <button class="btn-primary" id="submitBtn" onclick="submitForm()">回答を送信する</button>
+        <div class="submit-msg" id="submitMsg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理者画面（?admin で表示） -->
+  <div id="adminArea" style="display:none">
+    <div class="admin-header">
+      <div>
+        <h2>🔐 管理者画面 — 回答一覧</h2>
+        <div class="admin-note">この画面のURLは管理者のみ共有してください</div>
+      </div>
+    </div>
+    <div class="results-wrap">
+      <div class="loading" id="adminLoading">読み込み中...</div>
+      <table class="results-table" id="adminTable" style="display:none"></table>
+    </div>
+    <div class="admin-send">
+      <a id="gmailBtn" class="btn-gmail" href="#" target="_blank">📧 Gmailで結果を受信する</a>
+      <div style="font-size:0.8em;color:#888;margin-top:8px">クリックするとGmailの作成画面が開きます（shin.4mu3@gmail.com 宛）</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createClient } = supabase;
+const sb = createClient(
+  'https://szqjvmezzqrajhzotsuq.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN6cWp2bWV6enFyYWpoem90c3VxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwOTI4NTYsImV4cCI6MjA5MzY2ODg1Nn0.viyJTedASiIw85oDM4LbSSOD-8K08c4BY6nkp8zNv98'
+);
+
+const DATES = [
+  { key:'7/4',  label:'7/4(土)',  type:'sat', note:'' },
+  { key:'7/5',  label:'7/5(日)',  type:'sun', note:'' },
+  { key:'7/11', label:'7/11(土)', type:'sat', note:'' },
+  { key:'7/12', label:'7/12(日)', type:'sun', note:'' },
+  { key:'7/18', label:'7/18(土)', type:'sat', note:'' },
+  { key:'7/19', label:'7/19(日)', type:'sun', note:'' },
+  { key:'7/20', label:'7/20(月)', type:'hol', note:'海の日' },
+  { key:'7/25', label:'7/25(土)', type:'sat', note:'' },
+  { key:'7/26', label:'7/26(日)', type:'sun', note:'' },
+  { key:'8/1',  label:'8/1(土)',  type:'sat', note:'' },
+  { key:'8/2',  label:'8/2(日)',  type:'sun', note:'' },
+  { key:'8/8',  label:'8/8(土)',  type:'sat', note:'' },
+  { key:'8/9',  label:'8/9(日)',  type:'sun', note:'' },
+  { key:'8/11', label:'8/11(火)', type:'hol', note:'山の日' },
+  { key:'8/15', label:'8/15(土)', type:'sat', note:'' },
+  { key:'8/16', label:'8/16(日)', type:'sun', note:'' },
+  { key:'8/22', label:'8/22(土)', type:'sat', note:'' },
+  { key:'8/23', label:'8/23(日)', type:'sun', note:'' },
+  { key:'8/29', label:'8/29(土)', type:'sat', note:'' },
+  { key:'8/30', label:'8/30(日)', type:'sun', note:'' },
+];
+
+const STATUSES = [
+  { value:'参加可能', cls:'a-ok'  },
+  { value:'未定',    cls:'a-tbd' },
+  { value:'NG',      cls:'a-ng'  },
+];
+
+let userName = '';
+let answers = {};
+
+// --- 管理者判定 ---
+if (new URLSearchParams(window.location.search).has('admin')) {
+  document.getElementById('userArea').style.display = 'none';
+  document.getElementById('adminArea').style.display = 'block';
+  loadAdminResults();
+}
+
+// --- ユーザー側 ---
+function buildDateTable() {
+  const table = document.getElementById('dateTable');
+  table.innerHTML = '';
+  DATES.forEach(d => {
+    const row = document.createElement('div');
+    row.className = 'date-row ' + d.type;
+
+    const lbl = document.createElement('div');
+    lbl.className = 'date-label';
+    lbl.textContent = d.label;
+
+    const noteEl = document.createElement('div');
+    noteEl.innerHTML = d.note ? `<span class="hol-tag">${d.note}</span>` : '';
+
+    const grp = document.createElement('div');
+    grp.className = 'status-group';
+    STATUSES.forEach(s => {
+      const btn = document.createElement('button');
+      btn.className = 'status-btn' + (answers[d.key] === s.value ? ' ' + s.cls : '');
+      btn.textContent = s.value;
+      btn.onclick = () => pick(d.key, s.value, s.cls);
+      grp.appendChild(btn);
+    });
+
+    row.appendChild(lbl);
+    row.appendChild(noteEl);
+    row.appendChild(grp);
+    table.appendChild(row);
+  });
+}
+
+function pick(dateKey, value, activeCls) {
+  answers[dateKey] = value;
+  const row = document.querySelectorAll(`#dateTable .date-row`);
+  row.forEach(r => {
+    const btns = r.querySelectorAll('.status-btn');
+    btns.forEach(btn => {
+      if (btn.closest('.date-row') === r.closest('.date-row')) {
+        // check if this row matches our dateKey
+      }
+    });
+  });
+  // simpler: just rebuild affected buttons
+  document.querySelectorAll('#dateTable .date-row').forEach(r => {
+    const lbl = r.querySelector('.date-label');
+    if (!lbl) return;
+    const key = DATES.find(d => d.label === lbl.textContent)?.key;
+    if (key !== dateKey) return;
+    r.querySelectorAll('.status-btn').forEach(btn => {
+      STATUSES.forEach(s => btn.classList.remove(s.cls));
+      if (btn.textContent === value) btn.classList.add(activeCls);
+    });
+  });
+}
+
+function startForm() {
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) { alert('お名前を入力してください'); return; }
+  userName = name;
+  document.getElementById('userNameLabel').textContent = name;
+  document.getElementById('nameScreen').style.display = 'none';
+  document.getElementById('formScreen').style.display = 'block';
+  buildDateTable();
+  loadExisting();
+}
+
+async function loadExisting() {
+  const { data } = await sb.from('seminar_availability').select('availability').eq('member_name', userName).maybeSingle();
+  if (data) {
+    answers = data.availability || {};
+    buildDateTable();
+    setMsg('以前の回答を読み込みました。変更後、再送信できます。', '#2980b9');
+    setTimeout(() => setMsg('', ''), 3000);
+  }
+}
+
+function changeName() {
+  document.getElementById('nameScreen').style.display = 'block';
+  document.getElementById('formScreen').style.display = 'none';
+  answers = {};
+}
+
+async function submitForm() {
+  const unanswered = DATES.filter(d => !answers[d.key]).length;
+  if (unanswered > 0 && !confirm(`${unanswered}件の日程が未回答です。このまま送信しますか？`)) return;
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = '送信中...';
+
+  const { error } = await sb.from('seminar_availability').upsert(
+    { member_name: userName, availability: answers, updated_at: new Date().toISOString() },
+    { onConflict: 'member_name' }
+  );
+
+  btn.disabled = false;
+  btn.textContent = '回答を送信する';
+
+  if (error) {
+    setMsg('送信失敗: ' + error.message, '#e74c3c');
+  } else {
+    setMsg('✅ 送信完了！ありがとうございます。', '#27ae60');
+  }
+}
+
+function setMsg(text, color) {
+  const el = document.getElementById('submitMsg');
+  el.textContent = text;
+  el.style.color = color;
+}
+
+// --- 管理者側 ---
+async function loadAdminResults() {
+  const { data, error } = await sb.from('seminar_availability')
+    .select('member_name, availability, updated_at')
+    .order('submitted_at');
+
+  const loading = document.getElementById('adminLoading');
+  const table = document.getElementById('adminTable');
+
+  if (error || !data || data.length === 0) {
+    loading.textContent = error ? 'エラー: ' + error.message : 'まだ回答がありません';
+    return;
+  }
+
+  loading.style.display = 'none';
+  table.style.display = 'table';
+
+  const members = data.map(d => d.member_name);
+
+  let html = '<thead><tr><th>日付</th><th>備考</th>';
+  members.forEach(m => { html += `<th>${m}</th>`; });
+  html += '</tr></thead><tbody>';
+
+  const cls = { '参加可能':'c-ok', '未定':'c-tbd', 'NG':'c-ng' };
+
+  DATES.forEach(d => {
+    html += `<tr class="${d.type}"><td>${d.label}</td><td style="font-size:0.78em;color:#c0392b">${d.note}</td>`;
+    data.forEach(r => {
+      const v = (r.availability || {})[d.key] || '';
+      html += `<td><span class="chip ${cls[v] || 'c-none'}">${v || '—'}</span></td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  table.innerHTML = html;
+
+  // Gmail mailto リンク生成
+  buildGmailLink(data, members);
+}
+
+function buildGmailLink(data, members) {
+  const subject = encodeURIComponent('社内セミナー 日程調整結果（2026年7〜8月）');
+
+  let body = '社内セミナー 日程調整結果\n';
+  body += '=' .repeat(40) + '\n\n';
+  body += `回答者 (${members.length}名): ${members.join('、')}\n\n`;
+
+  // 参加可能な人が多い日を強調
+  DATES.forEach(d => {
+    const okCount  = data.filter(r => (r.availability || {})[d.key] === '参加可能').length;
+    const tbdCount = data.filter(r => (r.availability || {})[d.key] === '未定').length;
+    const ngCount  = data.filter(r => (r.availability || {})[d.key] === 'NG').length;
+    const note = d.note ? ` (${d.note})` : '';
+    body += `${d.label}${note}\n`;
+    body += `  参加可能: ${okCount}名  未定: ${tbdCount}名  NG: ${ngCount}名\n`;
+    // 個人別
+    members.forEach(m => {
+      const row = data.find(r => r.member_name === m);
+      const v = (row?.availability || {})[d.key] || '未回答';
+      body += `    ${m}: ${v}\n`;
+    });
+    body += '\n';
+  });
+
+  body += '---\n送信日時: ' + new Date().toLocaleString('ja-JP');
+
+  document.getElementById('gmailBtn').href =
+    `mailto:shin.4mu3@gmail.com?subject=${subject}&body=${encodeURIComponent(body)}`;
+}
+
+document.getElementById('nameInput')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') startForm();
+});
+</script>
+</body>
+</html>
