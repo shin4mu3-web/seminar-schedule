@@ -76,6 +76,7 @@
     .candidate-card { flex: 1; min-width: 200px; border-radius: 12px; padding: 18px 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
     .candidate-card.rank1 { background: linear-gradient(135deg, #f6d365, #fda085); color: #7a3800; }
     .candidate-card.rank2 { background: linear-gradient(135deg, #e0e0e0, #c8c8c8); color: #444; }
+    .candidate-card.rank3 { background: linear-gradient(135deg, #cd7f32, #a0522d); color: #fff8f0; }
     .candidate-card .rank-label { font-size: 0.78em; font-weight: bold; opacity: 0.75; margin-bottom: 4px; }
     .candidate-card .rank-date { font-size: 1.3em; font-weight: bold; margin-bottom: 6px; }
     .candidate-card .rank-stats { font-size: 0.82em; }
@@ -131,16 +132,24 @@
         <div class="admin-note">この画面のURLは管理者のみ共有してください</div>
       </div>
     </div>
-    <div class="candidates" id="candidatesArea" style="display:none">
-      <div class="candidate-card rank1" id="rank1Card">
-        <div class="rank-label">🥇 第一候補日</div>
-        <div class="rank-date" id="rank1Date">—</div>
-        <div class="rank-stats" id="rank1Stats"></div>
-      </div>
-      <div class="candidate-card rank2" id="rank2Card">
-        <div class="rank-label">🥈 第二候補日</div>
-        <div class="rank-date" id="rank2Date">—</div>
-        <div class="rank-stats" id="rank2Stats"></div>
+    <div id="candidatesArea" style="display:none">
+      <div style="font-size:0.8em;color:#888;margin-bottom:8px">※ セミナー候補日（7/19・7/20・8/8・8/11・8/22）から参加可能人数順に集計</div>
+      <div class="candidates">
+        <div class="candidate-card rank1">
+          <div class="rank-label">🥇 第一候補日</div>
+          <div class="rank-date" id="rank1Date">—</div>
+          <div class="rank-stats" id="rank1Stats"></div>
+        </div>
+        <div class="candidate-card rank2">
+          <div class="rank-label">🥈 第二候補日</div>
+          <div class="rank-date" id="rank2Date">—</div>
+          <div class="rank-stats" id="rank2Stats"></div>
+        </div>
+        <div class="candidate-card rank3">
+          <div class="rank-label">🥉 第三候補日</div>
+          <div class="rank-date" id="rank3Date">—</div>
+          <div class="rank-stats" id="rank3Stats"></div>
+        </div>
       </div>
     </div>
     <div class="results-wrap">
@@ -387,16 +396,20 @@ function buildGmailLink(data, members) {
     `mailto:shin.4mu3@gmail.com?subject=${subject}&body=${encodeURIComponent(body)}`;
 }
 
+const CANDIDATE_KEYS = ['7/19', '7/20', '8/8', '8/11', '8/22'];
+
 function buildCandidates(data) {
   const total = data.length;
-  const ranked = DATES.map(d => {
-    const ok  = data.filter(r => (r.availability || {})[d.key] === '参加可能').length;
-    const tbd = data.filter(r => (r.availability || {})[d.key] === '未定').length;
-    const ng  = data.filter(r => (r.availability || {})[d.key] === 'NG').length;
-    return { ...d, ok, tbd, ng };
-  }).sort((a, b) => b.ok - a.ok || a.ng - b.ng);
+  const ranked = DATES
+    .filter(d => CANDIDATE_KEYS.includes(d.key))
+    .map(d => {
+      const ok  = data.filter(r => (r.availability || {})[d.key] === '参加可能').length;
+      const tbd = data.filter(r => (r.availability || {})[d.key] === '未定').length;
+      const ng  = data.filter(r => (r.availability || {})[d.key] === 'NG').length;
+      return { ...d, ok, tbd, ng };
+    }).sort((a, b) => b.ok - a.ok || a.ng - b.ng);
 
-  document.getElementById('candidatesArea').style.display = 'flex';
+  document.getElementById('candidatesArea').style.display = 'block';
 
   const setCard = (idDate, idStats, d) => {
     const note = d.note ? ` (${d.note})` : '';
@@ -409,6 +422,7 @@ function buildCandidates(data) {
 
   if (ranked[0]) setCard('rank1Date', 'rank1Stats', ranked[0]);
   if (ranked[1]) setCard('rank2Date', 'rank2Stats', ranked[1]);
+  if (ranked[2]) setCard('rank3Date', 'rank3Stats', ranked[2]);
 }
 
 async function deleteMember(name) {
