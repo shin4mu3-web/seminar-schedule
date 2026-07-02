@@ -34,9 +34,12 @@
     .legend { background: white; border-radius: 10px; padding: 10px 16px; margin-bottom: 14px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; box-shadow: 0 1px 4px rgba(0,0,0,0.06); font-size: 0.84em; color: #555; }
     .chip { display: inline-block; border-radius: 5px; padding: 2px 9px; font-size: 0.85em; font-weight: bold; }
     .c-ok  { background: #d5f5e3; color: #1a7a3a; }
-    .c-tbd { background: #fef9e7; color: #d4ac0d; border: 1px solid #f9e79f; }
     .c-ng  { background: #fadbd8; color: #c0392b; }
     .c-none { color: #ccc; }
+    .ng-reason-wrap { width: 100%; margin-top: 6px; }
+    .ng-reason-input { font-size: 0.82em; padding: 5px 10px; border: 1.5px solid #c0392b; border-radius: 6px; width: 100%; max-width: 280px; outline: none; font-family: inherit; color: #c0392b; background: #fff5f5; }
+    .ng-reason-input:focus { border-color: #922b21; background: #fff; }
+    .ng-reason-text { font-size: 0.75em; color: #c0392b; display: block; margin-top: 2px; }
 
     /* Date table */
     .date-table { background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); overflow: hidden; }
@@ -51,7 +54,6 @@
     .status-btn { border: 2px solid #ddd; background: white; border-radius: 7px; padding: 6px 14px; cursor: pointer; font-size: 0.88em; transition: all 0.12s; font-family: inherit; white-space: nowrap; }
     .status-btn:hover { border-color: #bbb; }
     .status-btn.a-ok  { background: #1a7a3a; border-color: #1a7a3a; color: white; font-weight: bold; }
-    .status-btn.a-tbd { background: #d4ac0d; border-color: #d4ac0d; color: white; font-weight: bold; }
     .status-btn.a-ng  { background: #c0392b; border-color: #c0392b; color: white; font-weight: bold; }
 
     .submit-area { text-align: center; margin-top: 24px; }
@@ -113,8 +115,7 @@
       <div class="legend">
         <span>選択：</span>
         <span><span class="chip c-ok">参加可能</span></span>
-        <span><span class="chip c-tbd">未定</span></span>
-        <span><span class="chip c-ng">NG</span></span>
+        <span><span class="chip c-ng">NG</span>（理由を入力できます）</span>
       </div>
       <div class="date-table" id="dateTable"></div>
       <div class="submit-area">
@@ -194,9 +195,8 @@ const DATES = [
 ];
 
 const STATUSES = [
-  { value:'参加可能', cls:'a-ok'  },
-  { value:'未定',    cls:'a-tbd' },
-  { value:'NG',      cls:'a-ng'  },
+  { value:'参加可能', cls:'a-ok' },
+  { value:'NG',      cls:'a-ng' },
 ];
 
 let userName = '';
@@ -216,6 +216,7 @@ function buildDateTable() {
   DATES.forEach(d => {
     const row = document.createElement('div');
     row.className = 'date-row ' + d.type;
+    row.dataset.dateKey = d.key;
 
     const lbl = document.createElement('div');
     lbl.className = 'date-label';
@@ -234,6 +235,18 @@ function buildDateTable() {
       grp.appendChild(btn);
     });
 
+    const reasonWrap = document.createElement('div');
+    reasonWrap.className = 'ng-reason-wrap';
+    reasonWrap.style.display = answers[d.key] === 'NG' ? 'block' : 'none';
+    const reasonInput = document.createElement('input');
+    reasonInput.type = 'text';
+    reasonInput.className = 'ng-reason-input';
+    reasonInput.placeholder = 'NGの理由（任意）';
+    reasonInput.value = answers[d.key + '_reason'] || '';
+    reasonInput.oninput = e => { answers[d.key + '_reason'] = e.target.value; };
+    reasonWrap.appendChild(reasonInput);
+    grp.appendChild(reasonWrap);
+
     row.appendChild(lbl);
     row.appendChild(noteEl);
     row.appendChild(grp);
@@ -243,25 +256,19 @@ function buildDateTable() {
 
 function pick(dateKey, value, activeCls) {
   answers[dateKey] = value;
-  const row = document.querySelectorAll(`#dateTable .date-row`);
-  row.forEach(r => {
-    const btns = r.querySelectorAll('.status-btn');
-    btns.forEach(btn => {
-      if (btn.closest('.date-row') === r.closest('.date-row')) {
-        // check if this row matches our dateKey
-      }
-    });
-  });
-  // simpler: just rebuild affected buttons
+  if (value !== 'NG') delete answers[dateKey + '_reason'];
+
   document.querySelectorAll('#dateTable .date-row').forEach(r => {
-    const lbl = r.querySelector('.date-label');
-    if (!lbl) return;
-    const key = DATES.find(d => d.label === lbl.textContent)?.key;
-    if (key !== dateKey) return;
+    if (r.dataset.dateKey !== dateKey) return;
     r.querySelectorAll('.status-btn').forEach(btn => {
       STATUSES.forEach(s => btn.classList.remove(s.cls));
       if (btn.textContent === value) btn.classList.add(activeCls);
     });
+    const reasonWrap = r.querySelector('.ng-reason-wrap');
+    if (reasonWrap) {
+      reasonWrap.style.display = value === 'NG' ? 'block' : 'none';
+      if (value !== 'NG') r.querySelector('.ng-reason-input').value = '';
+    }
   });
 }
 
@@ -346,13 +353,14 @@ async function loadAdminResults() {
   });
   html += '</tr></thead><tbody>';
 
-  const cls = { '参加可能':'c-ok', '未定':'c-tbd', 'NG':'c-ng' };
+  const cls = { '参加可能':'c-ok', 'NG':'c-ng' };
 
   DATES.forEach(d => {
     html += `<tr class="${d.type}"><td>${d.label}</td><td style="font-size:0.78em;color:#c0392b">${d.note}</td>`;
     data.forEach(r => {
       const v = (r.availability || {})[d.key] || '';
-      html += `<td><span class="chip ${cls[v] || 'c-none'}">${v || '—'}</span></td>`;
+      const reason = (r.availability || {})[d.key + '_reason'] || '';
+      html += `<td><span class="chip ${cls[v] || 'c-none'}">${v || '—'}</span>${v === 'NG' && reason ? `<span class="ng-reason-text">${reason}</span>` : ''}</td>`;
     });
     html += '</tr>';
   });
@@ -375,17 +383,16 @@ function buildGmailLink(data, members) {
 
   // 参加可能な人が多い日を強調
   DATES.forEach(d => {
-    const okCount  = data.filter(r => (r.availability || {})[d.key] === '参加可能').length;
-    const tbdCount = data.filter(r => (r.availability || {})[d.key] === '未定').length;
-    const ngCount  = data.filter(r => (r.availability || {})[d.key] === 'NG').length;
+    const okCount = data.filter(r => (r.availability || {})[d.key] === '参加可能').length;
+    const ngCount = data.filter(r => (r.availability || {})[d.key] === 'NG').length;
     const note = d.note ? ` (${d.note})` : '';
     body += `${d.label}${note}\n`;
-    body += `  参加可能: ${okCount}名  未定: ${tbdCount}名  NG: ${ngCount}名\n`;
-    // 個人別
+    body += `  参加可能: ${okCount}名  NG: ${ngCount}名\n`;
     members.forEach(m => {
       const row = data.find(r => r.member_name === m);
       const v = (row?.availability || {})[d.key] || '未回答';
-      body += `    ${m}: ${v}\n`;
+      const reason = (row?.availability || {})[d.key + '_reason'] || '';
+      body += `    ${m}: ${v}${v === 'NG' && reason ? '（' + reason + '）' : ''}\n`;
     });
     body += '\n';
   });
@@ -415,8 +422,7 @@ function buildCandidates(data) {
     const note = d.note ? ` (${d.note})` : '';
     document.getElementById(idDate).textContent = d.label + note;
     document.getElementById(idStats).innerHTML =
-      '参加可能 <strong>' + d.ok + '</strong> 名 ／ ' +
-      '未定 ' + d.tbd + ' 名 ／ NG ' + d.ng + ' 名<br>' +
+      '参加可能 <strong>' + d.ok + '</strong> 名 ／ NG ' + d.ng + ' 名<br>' +
       '（回答者 ' + total + ' 名中）';
   };
 
