@@ -301,6 +301,12 @@ async function submitForm() {
   const unanswered = DATES.filter(d => !answers[d.key]).length;
   if (unanswered > 0 && !confirm(`${unanswered}件の日程が未回答です。このまま送信しますか？`)) return;
 
+  const ngWithoutReason = DATES.filter(d => answers[d.key] === 'NG' && !answers[d.key + '_reason']?.trim());
+  if (ngWithoutReason.length > 0) {
+    alert(`NGの理由を入力してください：\n${ngWithoutReason.map(d => d.label).join('、')}`);
+    return;
+  }
+
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
   btn.textContent = '送信中...';
