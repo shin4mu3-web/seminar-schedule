@@ -241,7 +241,7 @@ function buildDateTable() {
     const reasonInput = document.createElement('input');
     reasonInput.type = 'text';
     reasonInput.className = 'ng-reason-input';
-    reasonInput.placeholder = 'NGの理由（任意）';
+    reasonInput.placeholder = 'NGの理由';
     reasonInput.value = answers[d.key + '_reason'] || '';
     reasonInput.oninput = e => { answers[d.key + '_reason'] = e.target.value; };
     reasonWrap.appendChild(reasonInput);
