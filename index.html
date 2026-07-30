@@ -93,7 +93,7 @@
 <div class="container">
   <header>
     <h1>社内セミナー 日程調整</h1>
-    <p>2026年7〜8月 土日・祝日</p>
+    <p>2026年9月 土日</p>
   </header>
 
   <!-- 一般ユーザー画面 -->
@@ -134,7 +134,7 @@
       </div>
     </div>
     <div id="candidatesArea" style="display:none">
-      <div style="font-size:0.8em;color:#888;margin-bottom:8px">※ セミナー候補日（7/19・7/20・8/8・8/11・8/22）から参加可能人数順に集計</div>
+      <div style="font-size:0.8em;color:#888;margin-bottom:8px">※ セミナー候補日（9/5・9/6・9/12・9/13・9/26・9/27）から参加可能人数順に集計</div>
       <div class="candidates">
         <div class="candidate-card rank1">
           <div class="rank-label">🥇 第一候補日</div>
@@ -172,11 +172,12 @@ const sb = createClient(
 );
 
 const DATES = [
-  { key:'7/19', label:'7/19(日)',  type:'sun', note:'' },
-  { key:'7/20', label:'7/20(月)', type:'hol', note:'海の日' },
-  { key:'8/8',  label:'8/8(土)',  type:'sat', note:'' },
-  { key:'8/11', label:'8/11(火)', type:'hol', note:'山の日' },
-  { key:'8/22', label:'8/22(土)', type:'sat', note:'' },
+  { key:'9/5',  label:'9/5(土)',  type:'sat', note:'' },
+  { key:'9/6',  label:'9/6(日)',  type:'sun', note:'' },
+  { key:'9/12', label:'9/12(土)', type:'sat', note:'' },
+  { key:'9/13', label:'9/13(日)', type:'sun', note:'' },
+  { key:'9/26', label:'9/26(土)', type:'sat', note:'' },
+  { key:'9/27', label:'9/27(日)', type:'sun', note:'' },
 ];
 
 const STATUSES = [
@@ -394,7 +395,7 @@ function buildGmailLink(data, members) {
     `mailto:shin.4mu3@gmail.com?subject=${subject}&body=${encodeURIComponent(body)}`;
 }
 
-const CANDIDATE_KEYS = ['7/19', '7/20', '8/8', '8/11', '8/22'];
+const CANDIDATE_KEYS = ['9/5', '9/6', '9/12', '9/13', '9/26', '9/27'];
 
 function buildCandidates(data) {
   const total = data.length;
